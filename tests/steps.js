@@ -32,6 +32,12 @@ Given('the important action {string} due {string}', (w, title, due) => { w.add({
 Given('the private action {string} due {string}', (w, title, due) => { w.add({ title, due, area: 'privat' }); });
 Given('the action {string} that waits for {string}', (w, title, waiting) => { w.add({ title, waiting }); });
 Given('the action {string} that waits for {string} due {string}', (w, title, waiting, due) => { w.add({ title, waiting, due }); });
+Given('these actions', (w, table) => { for (const a of table.hashes()) { w.now = new Date(w.now.getTime() + 1); w.add(a); } });
+When('I write down {string} with the note {string}', (w, title, note) => { w.add({ title, note }); });
+When('I postpone {string} to {string}', (w, title, when) => { w.store.postpone(w.byTitle(title).id, core.quickDates(core.dayOf(w.now))[when]); });
+Then('{string} is saved with the note {string}', (w, title, note) => { expect(w.byTitle(title).note).toBe(note); });
+Then('the meeting {string} shows {string} under {string}', (w, name, titles, group) => { expect(w.titles(core.meetingView(w.store.items, name, core.dayOf(w.now)), group).join(', ')).toBe(titles); });
+Then('the meetings are {string}', (w, text) => { expect(core.meetings(w.store.items, w.area).map(m => `${m.name} ${m.open}`).join(', ')).toBe(text); });
 Given('{string} has the note {string}', (w, title, note) => { w.store.edit(w.byTitle(title).id, { note }); });
 Given('the phone has no room left', w => { w.storage.full = true; });
 

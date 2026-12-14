@@ -1,4 +1,4 @@
-import { AREAS, calendarFile, dateOf, dayOf, daysBetween, doneView, fromShared, laterView, nowView, quickDates, search, suggestReminder, timeOf, waitingView } from './core.js';
+import { AREAS, calendarFile, dateOf, dayOf, daysBetween, doneView, fromShared, laterView, meetings, meetingView, nowView, quickDates, search, suggestReminder, timeOf, waitingView } from './core.js';
 import { unseal } from './login.js';
 import { Store } from './store.js';
 
@@ -15,7 +15,7 @@ const today = () => dayOf(new Date());
 // A refresh stays where you were, but opening the app starts with everything that needs
 // attention, so nothing hides behind a forgotten filter.
 const place = { get: k => { try { return sessionStorage.getItem('onelist.' + k) ?? ''; } catch { return ''; } }, set: (k, v) => { try { sessionStorage.setItem('onelist.' + k, v); } catch { /* blocked: starts at Nu */ } } };
-let tab = ['later', 'waiting', 'done'].find(t => t === place.get('tab')) ?? 'now', area = AREAS.find(a => a === place.get('area')) ?? '', query = null;
+let tab = ['later', 'waiting', 'done'].find(t => t === place.get('tab')) ?? 'now', area = AREAS.find(a => a === place.get('area')) ?? '', query = null, meeting = place.get('meeting');
 
 // ---- Words for days ----------------------------------------------------------
 
@@ -42,25 +42,32 @@ function draw(id, html) {
   $(id).innerHTML = html;
 }
 
-const GROUPS = { overdue: 'Försenat', today: 'I dag', undated: 'Utan datum', tomorrow: 'I morgon', week: 'Senare i veckan', nextweek: 'Nästa vecka', beyond: 'Längre fram' };
+const GROUPS = { overdue: 'Försenat', today: 'I dag', undated: 'Utan datum', tomorrow: 'I morgon', week: 'Senare i veckan', nextweek: 'Nästa vecka', beyond: 'Längre fram', mine: 'Att göra', waiting: 'Väntar på andra', done: 'Klart senaste månaden' };
 const EMPTY = {
   now: ['Inget att göra just nu', 'Tryck på plus så fort någon ber dig om något.'],
   later: ['Inget inplanerat', 'Det som har ett senare datum hamnar här.'],
   waiting: ['Du väntar inte på någon', 'Skriv ett namn under ”Väntar på någon?” när någon annan ska göra något.'],
   done: ['Inget klart än', 'Det du bockar av sparas här.'],
+  meeting: ['Inget härifrån just nu', 'Tryck på plus för att lägga till något från mötet.'],
   search: ['Ingen träff', 'Sökningen letar i text, anteckningar, möten och namn.'],
 };
 
 function row(a, view, group) {
   const added = dayOf(new Date(a.created));
-  const when = a.done ? (view === 'search' ? `klart ${dayName(dayOf(new Date(a.done)))}` : '')
+  const when = a.done ? (['search', 'meeting'].includes(view) ? `klart ${dayName(dayOf(new Date(a.done)))}` : '')
     : !a.due ? (added < today() ? `tillagd ${dayName(added)}` : '')
     : a.due < today() ? `<span class="late">skulle varit klart ${dayName(a.due)}</span>`
     : ['today', 'tomorrow'].includes(group) ? '' : dayName(a.due);
-  const meta = [when, a.waiting && view !== 'waiting' && `väntar på ${esc(a.waiting)}`, esc(a.meeting), !area && AREA[a.area], a.note && 'anteckning'].filter(Boolean);
+  const meta = [when, a.waiting && view !== 'waiting' && `väntar på ${esc(a.waiting)}`, !area && AREA[a.area], a.note && 'anteckning'].filter(Boolean);
+  const quick = quickDates(today());
+  const later = group !== 'overdue' ? [] : [[quick.tomorrow, 'I morgon'], [quick.nextweek, 'På måndag']].filter(([v], i) => !i || v !== quick.tomorrow);
+  const extra = [
+    ...later.map(([v, name]) => `<button data-act="postpone" data-id="${esc(a.id)}" data-day="${v}">${name}</button>`),
+    a.meeting && view !== 'meeting' && `<button class="meeting" data-act="meeting" data-name="${esc(a.meeting)}">${esc(a.meeting)}</button>`,
+  ].filter(Boolean);
   return `<li class="${a.done ? 'finished' : ''}">
     <button class="box" data-act="finish" data-id="${esc(a.id)}" aria-pressed="${!!a.done}" aria-label="Klart: ${esc(a.title)}"><span>${icon('M5 13l5 5 9-11')}</span></button>
-    <button class="open" data-act="open" data-id="${esc(a.id)}"><span class="name">${esc(a.title)}</span>${meta.length ? `<span class="meta">${meta.join(' · ')}</span>` : ''}</button>
+    <div class="body"><button class="open" data-act="open" data-id="${esc(a.id)}"><span class="name">${esc(a.title)}</span>${meta.length ? `<span class="meta">${meta.join(' · ')}</span>` : ''}</button>${extra.length ? `<div class="extra">${extra.join('')}</div>` : ''}</div>
     ${a.done ? '' : `<button class="star" data-act="star" data-id="${esc(a.id)}" aria-pressed="${a.star}" aria-label="Viktig: ${esc(a.title)}">${STAR}</button>`}</li>`;
 }
 
@@ -80,17 +87,19 @@ function render() {
   draw('heading', esc(upper(dateOf(day).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', ''))));
   draw('summary', [late && `<b>${late} ${late === 1 ? 'försenad' : 'försenade'}</b>`, due && `${due} i dag`, undated && `${undated} utan datum`].filter(Boolean).join(' · ') || 'Inget att göra just nu');
   const views = { now: a => nowView(items, day, a), later: a => laterView(items, day, a), waiting: a => waitingView(items, a), done: a => doneView(items, a) };
-  const counted = query === null ? a => sum(views[tab](a)) : a => search(items, query, a).length;
+  const open = groups => sum(groups.filter(g => g.name !== 'done'));
+  const counted = meeting ? a => open(meetingView(items, meeting, day, a)) : query === null ? a => sum(views[tab](a)) : a => (query.trim() ? search(items, query, a).length : meetings(items, a).reduce((n, m) => n + m.open, 0));
   draw('areas', ['', ...AREAS].map(v => `<button data-act="area" data-area="${v}" aria-pressed="${area === v}">${AREA[v] ?? 'Jobb + privat'} ${counted(v)}</button>`).join(''));
   for (const t of ['now', 'later', 'waiting']) $('n-' + t).textContent = sum(views[t](area)) || '';
-  $('search-row').hidden = query === null;
-  for (const b of document.querySelectorAll('nav [data-tab]')) b.setAttribute('aria-current', query === null && b.dataset.tab === tab ? 'page' : 'false');
+  $('search-row').hidden = query === null || !!meeting;
+  for (const b of document.querySelectorAll('nav [data-tab]')) b.setAttribute('aria-current', !meeting && query === null && b.dataset.tab === tab ? 'page' : 'false');
   $('status').textContent = trouble();
   $('a-sync').textContent = trouble() || (store.unsent ? 'Skickar …' : 'Allt är skickat.');
 
-  const view = query === null ? tab : 'search';
+  const view = meeting ? 'meeting' : query === null ? tab : 'search';
   const hits = view === 'search' ? search(items, query, area) : [];
   const groups = view === 'now' ? now
+    : view === 'meeting' ? meetingView(items, meeting, day, area)
     : view === 'later' ? laterView(items, day, area)
     : view === 'waiting' ? waitingView(items, area)
     : view === 'done' ? doneView(items, area, DONE_SHOWN)
@@ -98,8 +107,11 @@ function render() {
   const title = name => (view === 'done' ? upper(dayName(name)) : GROUPS[name] ?? name);
   const heading = view === 'waiting' || view === 'search' ? name => name : title;
   const [head, hint] = view === 'search' && !query.trim() ? ['', 'Skriv ett ord, ett namn eller ett möte.'] : EMPTY[view];
-  draw('list', groups.map(g => `<section class="${view === 'now' ? g.name : ''}"><h2><span>${esc(heading(g.name))}</span> <small>${g.items.length}</small></h2><ul>${g.items.map(a => row(a, view, g.name)).join('')}</ul></section>`).join('')
-    + (groups.length ? '' : `<p class="empty">${head ? `<b>${head}</b>` : ''}${hint}</p>`)
+  const known = view === 'search' && !query.trim() ? meetings(items, area).slice(0, 30) : [];
+  draw('list', (view === 'meeting' ? `<div class="place"><button data-act="meeting-close">${icon('M15 5l-7 7 7 7')}Tillbaka</button><h2>${esc(meeting)}</h2></div>` : '')
+    + (known.length ? `<section><h2>Möten och projekt</h2><ul>${known.map(m => `<li><button class="pick" data-act="meeting" data-name="${esc(m.name)}"><span class="name">${esc(m.name)}</span> <small>${m.open}</small></button></li>`).join('')}</ul></section>` : '')
+    + groups.map(g => `<section class="${view === 'now' ? g.name : ''}"><h2><span>${esc(heading(g.name))}</span> <small>${g.items.length}</small></h2><ul>${g.items.map(a => row(a, view, g.name)).join('')}</ul></section>`).join('')
+    + (groups.length || known.length ? '' : `<p class="empty">${head ? `<b>${head}</b>` : ''}${hint}</p>`)
     + (view === 'done' && sum(groups) === DONE_SHOWN ? `<p class="soft">De ${DONE_SHOWN} senaste visas. Sök för att hitta äldre.</p>` : ''));
 
   const options = field => store.used(field).map(v => `<option value="${esc(v)}">`).join('');
@@ -138,14 +150,13 @@ function drawArea(id, value) {
 // ---- Writing down ------------------------------------------------------------------
 
 let draft = null, added = [];
-const emptyDraft = () => ({ title: '', note: '', due: '', waiting: '', ...store.suggestion(), ...(area ? { area } : {}) });
+const emptyDraft = () => ({ title: '', note: '', due: '', waiting: '', ...store.suggestion(), ...(area ? { area } : {}), ...(meeting ? { meeting } : {}) });
 
 function showDraft() {
   $('c-title').value = draft.title;
   $('c-meeting').value = draft.meeting;
   $('c-waiting').value = draft.waiting;
-  $('c-note').hidden = !draft.note;
-  $('c-note').textContent = `Anteckning: ${draft.note.slice(0, 160)}`;
+  $('c-note').value = draft.note;
   drawDue('c-due', draft.due);
   drawArea('c-area', draft.area);
 }
@@ -163,14 +174,14 @@ function openCapture() {
 
 // Kept on every keystroke: a call or a dead battery must not cost a thought.
 function keepDraft() {
-  Object.assign(draft, { title: $('c-title').value, meeting: $('c-meeting').value, waiting: $('c-waiting').value });
-  store.remember({ draft: draft.title.trim() ? draft : null });
+  Object.assign(draft, { title: $('c-title').value, note: $('c-note').value, meeting: $('c-meeting').value, waiting: $('c-waiting').value });
+  store.remember({ draft: draft.title.trim() || draft.note.trim() ? draft : null });
 }
 
 function addDraft() {
   const action = store.add(draft);
   if (!action) {
-    if (store.failed) $('c-msg').textContent = trouble();
+    $('c-msg').textContent = store.failed ? trouble() : draft.note.trim() ? 'Skriv också vad som ska göras.' : '';
     return false;
   }
   navigator.storage?.persist?.().catch(() => {});
@@ -260,14 +271,23 @@ function finish(id) {
   send();
 }
 
+/** A meeting's page, or '' for none. */
+function goTo(name) { meeting = name; place.set('meeting', name); }
+
 const actions = {
-  tab(el) { tab = el.dataset.tab; place.set('tab', tab); query = null; render(); scrollTo(0, 0); },
+  tab(el) { tab = el.dataset.tab; place.set('tab', tab); query = null; goTo(''); render(); scrollTo(0, 0); },
   area(el) { area = el.dataset.area; place.set('area', area); render(); },
-  search() { query = ''; $('query').value = ''; render(); $('query').focus(); scrollTo(0, 0); },
+  meeting(el) { goTo(el.dataset.name); render(); scrollTo(0, 0); },
+  'meeting-close'() { goTo(''); render(); scrollTo(0, 0); },
+  postpone(el) {
+    const a = store.get(el.dataset.id);
+    if (a && store.postpone(a.id, el.dataset.day)) { toast(`Flyttad till ${dayName(el.dataset.day)}: ${a.title}`); send(); }
+  },
+  search() { goTo(''); query = ''; $('query').value = ''; render(); $('query').focus(); scrollTo(0, 0); },
   'search-close'() { query = null; render(); },
   new() { openCapture(); },
   // What has been typed is saved, never thrown away.
-  'capture-done'() { if (!draft.title.trim() || addDraft()) $('capture').close(); },
+  'capture-done'() { if (!(draft.title.trim() || draft.note.trim()) || addDraft()) $('capture').close(); },
   async 'share-added'() {
     const meeting = added[0].meeting;
     const text = (meeting && added.every(a => a.meeting === meeting) ? `${meeting}\n` : '') + added.map(a => `- ${asLine(a)}`).join('\n');
@@ -387,7 +407,7 @@ function open() {
   setInterval(tick, 5000);
   addEventListener('online', tick);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(); else tick(); });
-  if (asked.has('new') || store.memo.draft?.title) openCapture();
+  if (asked.has('new') || store.memo.draft) openCapture();
 }
 
 // Text shared from another app becomes the draft at once, so it survives logging in.
@@ -395,7 +415,8 @@ function open() {
 const asked = new URLSearchParams(location.search);
 const shared = fromShared(Object.fromEntries(asked));
 if (shared.title) {
-  if (store.memo.draft) store.add(store.memo.draft);
+  const old = store.memo.draft;
+  if (old && !store.add(old)) shared.note = [old.note, shared.note].filter(Boolean).join('\n');
   store.remember({ draft: { ...emptyDraft(), ...shared } });
 }
 if (shared.title || asked.has('new')) history.replaceState(null, '', location.pathname);

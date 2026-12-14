@@ -63,12 +63,13 @@
     <div class="top"><h2 id="c-head">Ny action</h2><button type="button" data-act="capture-done">Klar</button></div>
     <label for="c-title">Vad ska göras?</label>
     <textarea id="c-title" rows="2" maxlength="300" enterkeyhint="done" autocomplete="off"></textarea>
-    <p id="c-note" class="soft" hidden></p>
     <div id="c-due"></div>
     <div class="two">
       <div><label for="c-meeting">Möte eller projekt</label><input id="c-meeting" list="meetings" maxlength="80" autocomplete="off"></div>
       <div><label for="c-waiting">Väntar på någon?</label><input id="c-waiting" list="people" maxlength="80" autocomplete="off" placeholder="Namn"></div>
     </div>
+    <label for="c-note">Anteckning</label>
+    <textarea id="c-note" rows="2" maxlength="10000" placeholder="Vem bad om det, och varför?"></textarea>
     <div id="c-area"></div>
     <button class="primary">Lägg till</button>
     <p id="c-msg" role="status"></p>

@@ -78,6 +78,28 @@ export function waitingView(items, area = '') {
     .map(g => ({ name: g.items[0].waiting, items: g.items }));
 }
 
+const DONE_LATELY = 30; // days
+const sameName = (a, b) => a.toLocaleLowerCase('sv') === b.toLocaleLowerCase('sv');
+
+/** One meeting or project: what is mine, what others owe, and what was finished lately. */
+export function meetingView(items, name, today, area = '') {
+  const here = items.filter(a => sameName(a.meeting, name) && inArea(area)(a));
+  const open = here.filter(a => !a.done).sort(byUrgency);
+  const done = here.filter(a => a.done && daysBetween(dayOf(new Date(a.done)), today) <= DONE_LATELY).sort((a, b) => b.done - a.done);
+  return grouped([...open, ...done], ['mine', 'waiting', 'done'], a => (a.done ? 'done' : a.waiting ? 'waiting' : 'mine'));
+}
+
+/** Every meeting or project, the latest used first, with how much is still open. */
+export function meetings(items, area = '') {
+  const all = new Map();
+  for (const a of items.filter(a => a.meeting && inArea(area)(a)).sort((a, b) => b.created - a.created)) {
+    const key = a.meeting.toLocaleLowerCase('sv');
+    if (!all.has(key)) all.set(key, { name: a.meeting, open: 0 });
+    if (!a.done) all.get(key).open++;
+  }
+  return [...all.values()];
+}
+
 /** Newest first, grouped by the day it was finished. */
 export function doneView(items, area = '', limit = Infinity) {
   const done = items.filter(a => a.done && inArea(area)(a)).sort((a, b) => b.done - a.done).slice(0, limit);

@@ -86,6 +86,13 @@ export class Store {
     return true;
   }
 
+  postpone(id, due) {
+    const before = this.get(id);
+    if (!this.edit(id, { due })) return false;
+    this.undoable = before;
+    return true;
+  }
+
   remove(id) {
     this.reload();
     const before = this.get(id);
@@ -94,7 +101,7 @@ export class Store {
     return true;
   }
 
-  /** Puts the last finished or removed action back as it was. */
+  /** Puts the last finished, postponed or removed action back as it was. */
   undo() {
     const before = this.undoable;
     if (!before) return false;

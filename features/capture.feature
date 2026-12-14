@@ -34,3 +34,7 @@ Feature: Catch an action before it is forgotten
   Scenario: Text shared from another app becomes an action
     When I share the text "Svara på avtalet\nDe vill ha svar före jul" to the app
     Then the capture is prefilled with the title "Svara på avtalet" and the note "De vill ha svar före jul"
+
+  Scenario: Why it matters can be written down at once
+    When I write down "Boka testmöte" with the note "Eva bad om det, före release"
+    Then "Boka testmöte" is saved with the note "Eva bad om det, före release"

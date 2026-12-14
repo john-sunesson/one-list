@@ -62,7 +62,18 @@ header h1 { font-size: 28px; line-height: 1.1; letter-spacing: -.02em; }
 .box svg { width: 16px; height: 16px; stroke-width: 3.5; visibility: hidden; }
 .box[aria-pressed=true] span { background: var(--ink); border-color: var(--ink); color: var(--panel); }
 .box[aria-pressed=true] svg { visibility: visible; }
-#list .open { flex: 1; text-align: start; padding: 11px 0; min-height: 60px; }
+.body { flex: 1; }
+#list .open { display: block; width: 100%; text-align: start; padding: 11px 0; min-height: 60px; }
+.extra { display: flex; flex-wrap: wrap; gap: 6px; margin: -3px 0 10px; }
+#list .extra button { min-height: 40px; padding: 4px 11px; font-size: 15px; border: 1px solid var(--line); background: var(--bg); overflow-wrap: anywhere; text-align: start; }
+#list .extra .meeting { font-weight: 600; }
+.extra .meeting::after, .pick::after { content: " ›"; }
+#list .pick { width: 100%; display: flex; align-items: center; gap: 10px; text-align: start; padding: 8px 14px; min-height: 54px; }
+.pick .name { flex: 1; overflow-wrap: anywhere; }
+.pick small { font-size: 15px; color: var(--soft); }
+.place { margin-bottom: 18px; }
+.place button { display: flex; align-items: center; gap: 4px; padding-left: 6px; margin-bottom: 12px; }
+#list .place h2 { font-size: 28px; line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
 .open > * { display: block; overflow-wrap: anywhere; }
 .name { font-size: 18px; font-weight: 600; line-height: 1.25; }
 .meta { font-size: 15px; color: var(--soft); margin-top: 2px; }
