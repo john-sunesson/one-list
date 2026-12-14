@@ -56,18 +56,19 @@ function row(a, view, group) {
   const added = dayOf(new Date(a.created));
   const when = a.done ? (['search', 'meeting'].includes(view) ? `klart ${dayName(dayOf(new Date(a.done)))}` : '')
     : !a.due ? (added < today() ? `tillagd ${dayName(added)}` : '')
-    : a.due < today() ? `<span class="late">skulle varit klart ${dayName(a.due)}</span>`
+    : a.due < today() ? `<span class="late">${-daysBetween(today(), a.due) === 1 ? '1 dag' : `${-daysBetween(today(), a.due)} dagar`} sen</span>`
     : ['today', 'tomorrow'].includes(group) ? '' : dayName(a.due);
-  const meta = [when, a.waiting && view !== 'waiting' && `väntar på ${esc(a.waiting)}`, !area && AREA[a.area], a.note && 'anteckning'].filter(Boolean);
+  const meta = [when, a.waiting && view !== 'waiting' && `väntar på ${esc(a.waiting)}`, !area && a.area === 'privat' && AREA.privat, a.note && 'anteckning'].filter(Boolean);
   const quick = quickDates(today());
   const later = group !== 'overdue' ? [] : [[quick.tomorrow, 'I morgon'], [quick.nextweek, 'På måndag']].filter(([v], i) => !i || v !== quick.tomorrow);
   const extra = [
-    ...later.map(([v, name]) => `<button data-act="postpone" data-id="${esc(a.id)}" data-day="${v}">${name}</button>`),
+    meta.length && `<span class="meta" data-act="open" data-id="${esc(a.id)}">${meta.join(' · ')}</span>`,
     a.meeting && view !== 'meeting' && `<button class="meeting" data-act="meeting" data-name="${esc(a.meeting)}">${esc(a.meeting)}</button>`,
+    later.length && `<span class="later">${later.map(([v, name]) => `<button data-act="postpone" data-id="${esc(a.id)}" data-day="${v}">${name}</button>`).join('')}</span>`,
   ].filter(Boolean);
   return `<li class="${a.done ? 'finished' : ''}">
     <button class="box" data-act="finish" data-id="${esc(a.id)}" aria-pressed="${!!a.done}" aria-label="Klart: ${esc(a.title)}"><span>${icon('M5 13l5 5 9-11')}</span></button>
-    <div class="body"><button class="open" data-act="open" data-id="${esc(a.id)}"><span class="name">${esc(a.title)}</span>${meta.length ? `<span class="meta">${meta.join(' · ')}</span>` : ''}</button>${extra.length ? `<div class="extra">${extra.join('')}</div>` : ''}</div>
+    <div class="body"><button class="open" data-act="open" data-id="${esc(a.id)}"><span class="name">${esc(a.title)}</span></button>${extra.length ? `<div class="extra">${extra.join('')}</div>` : ''}</div>
     ${a.done ? '' : `<button class="star" data-act="star" data-id="${esc(a.id)}" aria-pressed="${a.star}" aria-label="Viktig: ${esc(a.title)}">${STAR}</button>`}</li>`;
 }
 

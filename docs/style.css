@@ -47,8 +47,8 @@ header h1 { font-size: 28px; line-height: 1.1; letter-spacing: -.02em; }
 #status:not(:empty) { margin-top: 10px; color: var(--mark); }
 
 #list { padding-top: 18px; padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
-#list section + section { margin-top: 24px; }
-#list h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+#list section + section { margin-top: 18px; }
+#list h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 19px; }
 #list h2 small { font-size: 15px; font-weight: 400; color: var(--soft); }
 #list .overdue h2 { color: var(--late); }
 #list .today h2 > span { background: var(--mark); color: var(--on-mark); padding: 0 8px; }
@@ -62,11 +62,16 @@ header h1 { font-size: 28px; line-height: 1.1; letter-spacing: -.02em; }
 .box svg { width: 16px; height: 16px; stroke-width: 3.5; visibility: hidden; }
 .box[aria-pressed=true] span { background: var(--ink); border-color: var(--ink); color: var(--panel); }
 .box[aria-pressed=true] svg { visibility: visible; }
-.body { flex: 1; }
-#list .open { display: block; width: 100%; text-align: start; padding: 11px 0; min-height: 60px; }
-.extra { display: flex; flex-wrap: wrap; gap: 6px; margin: -3px 0 10px; }
-#list .extra button { min-height: 40px; padding: 4px 11px; font-size: 15px; border: 1px solid var(--line); background: var(--bg); overflow-wrap: anywhere; text-align: start; }
-#list .extra .meeting { font-weight: 600; }
+.body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+#list .open { display: block; width: 100%; text-align: start; padding: 10px 0; min-height: 0; }
+#list .open:not(:only-child) { padding-bottom: 2px; }
+.extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; }
+.later { display: flex; gap: 6px; }
+.extra .meta { margin-right: 4px; }
+/* Low buttons, but the tap area reaches outside them. */
+#list .extra button { position: relative; min-height: 30px; max-width: 100%; padding: 2px 8px; font-size: 14.5px; border: 1px solid var(--line); background: var(--bg); overflow-wrap: anywhere; text-align: start; }
+#list .extra button::before { content: ""; position: absolute; inset: -4px 0; }
+#list .extra .meeting { border: 0; background: none; padding: 2px 0; font-weight: 600; }
 .extra .meeting::after, .pick::after { content: " ›"; }
 #list .pick { width: 100%; display: flex; align-items: center; gap: 10px; text-align: start; padding: 8px 14px; min-height: 54px; }
 .pick .name { flex: 1; overflow-wrap: anywhere; }
@@ -75,8 +80,8 @@ header h1 { font-size: 28px; line-height: 1.1; letter-spacing: -.02em; }
 .place button { display: flex; align-items: center; gap: 4px; padding-left: 6px; margin-bottom: 12px; }
 #list .place h2 { font-size: 28px; line-height: 1.15; margin: 0; overflow-wrap: anywhere; }
 .open > * { display: block; overflow-wrap: anywhere; }
-.name { font-size: 18px; font-weight: 600; line-height: 1.25; }
-.meta { font-size: 15px; color: var(--soft); margin-top: 2px; }
+.name { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.meta { font-size: 15px; color: var(--soft); }
 .meta .late { color: var(--late); font-weight: 600; }
 .finished .name { font-weight: 400; color: var(--soft); text-decoration: line-through; }
 #list .star { width: 48px; flex: none; padding: 12px; color: var(--soft); }
