@@ -12,7 +12,10 @@ const DONE_SHOWN = 100;
 const store = new Store(localStorage, undefined, null, () => render());
 store.login = store.read('login', null);
 const today = () => dayOf(new Date());
-let tab = 'now', area = '', query = null; // every start shows everything, so nothing hides behind a forgotten filter
+// A refresh stays where you were, but opening the app starts with everything that needs
+// attention, so nothing hides behind a forgotten filter.
+const place = { get: k => { try { return sessionStorage.getItem('onelist.' + k) ?? ''; } catch { return ''; } }, set: (k, v) => { try { sessionStorage.setItem('onelist.' + k, v); } catch { /* blocked: starts at Nu */ } } };
+let tab = ['later', 'waiting', 'done'].find(t => t === place.get('tab')) ?? 'now', area = AREAS.find(a => a === place.get('area')) ?? '', query = null;
 
 // ---- Words for days ----------------------------------------------------------
 
@@ -76,7 +79,10 @@ function render() {
   const late = count('overdue'), due = count('today'), undated = count('undated');
   draw('heading', esc(upper(dateOf(day).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', ''))));
   draw('summary', [late && `<b>${late} ${late === 1 ? 'försenad' : 'försenade'}</b>`, due && `${due} i dag`, undated && `${undated} utan datum`].filter(Boolean).join(' · ') || 'Inget att göra just nu');
-  draw('areas', ['', ...AREAS].map(v => `<button data-act="area" data-area="${v}" aria-pressed="${area === v}">${AREA[v] ?? 'Allt'} ${sum(nowView(items, day, v))}</button>`).join(''));
+  const views = { now: a => nowView(items, day, a), later: a => laterView(items, day, a), waiting: a => waitingView(items, a), done: a => doneView(items, a) };
+  const counted = query === null ? a => sum(views[tab](a)) : a => search(items, query, a).length;
+  draw('areas', ['', ...AREAS].map(v => `<button data-act="area" data-area="${v}" aria-pressed="${area === v}">${AREA[v] ?? 'Jobb + privat'} ${counted(v)}</button>`).join(''));
+  for (const t of ['now', 'later', 'waiting']) $('n-' + t).textContent = sum(views[t](area)) || '';
   $('search-row').hidden = query === null;
   for (const b of document.querySelectorAll('nav [data-tab]')) b.setAttribute('aria-current', query === null && b.dataset.tab === tab ? 'page' : 'false');
   $('status').textContent = trouble();
@@ -255,8 +261,8 @@ function finish(id) {
 }
 
 const actions = {
-  tab(el) { tab = el.dataset.tab; query = null; render(); scrollTo(0, 0); },
-  area(el) { area = el.dataset.area; render(); },
+  tab(el) { tab = el.dataset.tab; place.set('tab', tab); query = null; render(); scrollTo(0, 0); },
+  area(el) { area = el.dataset.area; place.set('area', area); render(); },
   search() { query = ''; $('query').value = ''; render(); $('query').focus(); scrollTo(0, 0); },
   'search-close'() { query = null; render(); },
   new() { openCapture(); },
